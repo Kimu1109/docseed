@@ -57,6 +57,7 @@ python scripts/build_icons.py --check
 | `src/docseed/pipeline/` | 取り出し・OCR・Office・文字起こし・埋め込み・派生ファイル | [パイプライン](../design/pipeline.md) |
 | `src/docseed/search.py`・`rag.py`・`related.py` | 検索・質問に答える・関連する文書 | [検索](../design/search.md) |
 | `src/docseed/documents.py`・`folders.py`・`versions.py`・`storage.py`・`resumable.py` | 文書・フォルダ・版・原本の保存・分割アップロード | [データモデル](../design/data-model.md) |
+| `src/docseed/texts.py`・`web/views/texts.py` | テキストファイルを画面で作る・書き換える | [画面](../design/ui.md) S13 |
 | `src/docseed/authn.py`・`passkeys.py`・`totp.py`・`oidc.py`・`security.py`・`ratelimit.py` | ログインと安全策 | [認証・権限・共有](../design/security.md)、[拡張機能](../design/extensions.md) 5 章 |
 | `src/docseed/shares.py`・`inbox.py` | 共有リンク・受け取り箱 | [認証・権限・共有](../design/security.md) 4 章 |
 | `src/docseed/webclip/` | URL の取り込み（安全な取得・描画） | [拡張機能](../design/extensions.md) 6 章 |

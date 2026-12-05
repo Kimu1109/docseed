@@ -42,6 +42,10 @@ class NameConflict(AppError):
     status, code, title = 409, "name_conflict", "同じ名前があります"
 
 
+class EditConflict(AppError):
+    status, code, title = 409, "edit_conflict", "ほかの人が先に中身を変えました"
+
+
 class InvalidMove(AppError):
     status, code, title = 409, "invalid_move", "その場所には移動できません"
 

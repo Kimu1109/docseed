@@ -25,6 +25,7 @@ from ...deps import (
 from ...errors import AppError, NotFound, ValidationFailed
 from ...files import can_preview
 from ...storage import BlobStore
+from ...texts import is_editable
 from ...versions import list_versions
 from .. import helpers as h
 from ..common import (
@@ -88,6 +89,7 @@ def document_page(doc_id: int, request: Request, conn: sqlite3.Connection = Depe
         request, conn, auth, doc=d, role=role, can_edit=role in ("editor", "owner"),
         crumbs=fo.path(conn, d["folder_id"]), tags=dm.document_tags(conn, doc_id), text_preview=text_preview,
         md_html=markdown_preview_of(d, text_preview), truncated=truncated, targets=targets,
+        text_editable=is_editable(d),
         owner=um.get_user(conn, d["owner_id"]),
         pages=pages, pages_shown=PAGES_SHOWN, error=h.problem_message(d["error"]),
         warnings=h.warning_messages(d["warnings"]), image_meta=json.loads(d["image_meta"] or "null"),

@@ -13,6 +13,7 @@
   {% set fav_type, fav_id, small = "document", doc.id, False %}{% include "_fav.html" %}
   <button type="button" class="btn" data-open-dialog="dlg-share" hx-get="{{ base }}/x/share?type=document&id={{ doc.id }}"
           hx-target="#share-body" hx-swap="outerHTML">{{ icon("share") }}<span class="lbl">{{ _("共有") }}</span></button>
+  {% if can_edit and text_editable %}<a class="btn" href="{{ base }}/d/{{ doc.id }}/edit">{{ icon("edit") }}<span class="lbl">{{ _("編集") }}</span></a>{% endif %}
   {% if doc.mime_type == "application/pdf" %}<a class="btn m-only" href="{{ base }}/api/v1/documents/{{ doc.id }}/content?inline=1" target="_blank" rel="noopener">{{ icon("open_in_new") }}<span class="lbl">{{ _("全画面で開く") }}</span></a>{% endif %}
   <a class="btn btn-primary" href="{{ base }}/api/v1/documents/{{ doc.id }}/content">{{ icon("download") }}<span class="lbl">{{ _("ダウンロード") }}</span></a>
   </div>
