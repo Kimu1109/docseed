@@ -1,0 +1,16 @@
+{# 「関連が弱い結果」（docs/design/search.md 6.1）。1 ページ目は見出しと一覧ごと、2 ページ目からは行と「さらに表示」だけを返す
+   （「さらに表示」の行を差し替えて、続きを一覧の後ろに足す） #}
+{% if page == 1 %}
+<h2 class="search-more-title">{{ icon("manage_search") }} {{ _("関連が弱いかもしれない結果") }} <span class="muted small">{{ _("{n} 件", n=result.total) }}</span></h2>
+<p class="muted small">{{ _("上の結果には入らなかったものです。検索語の一部だけを含むもの、意味が少し近いもの、ファイル名に検索語を含むものを、関係がありそうな順に並べています。") }}</p>
+{% if not result.total %}<p class="muted">{{ _("関連が弱いものも見つかりませんでした。") }}</p>{% endif %}
+<ol class="results results-loose" id="loose-list">
+{% endif %}
+{% include "_search_hits.html" %}
+{% if page * per_page < result.total and page * per_page < 500 %}
+<li class="loose-next">
+  <button type="button" class="btn" hx-get="{{ base }}/x/search/more?{{ dict(params, page=page + 1) | urlencode }}"
+          hx-target="closest li" hx-swap="outerHTML">{{ icon("keyboard_arrow_down") }}{{ _("さらに表示") }}</button>
+</li>
+{% endif %}
+{% if page == 1 %}</ol>{% endif %}

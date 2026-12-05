@@ -1,0 +1,27 @@
+{# 検索結果の行（search.html のふつうの結果と、_search_more.html の関連が弱い結果で使う）。result・q・paths・summaries を渡す #}
+    {% for h in result.hits %}
+      {% set d = h.document %}{% set k = kind_of(d.mime_type, d.filename, d.kind) %}
+      <li class="result">
+        <span class="kind kind-{{ k }}" title="{{ kind_label[k] }}"></span>{{ icon(kind_icon[k]) }}
+        <div class="result-body">
+          <div class="result-head">
+            <a class="result-name" href="{{ base }}/d/{{ d.id }}?q={{ q | urlencode }}">{{ d.filename }}</a>
+            <span class="muted small">{{ icon("folder") }}{{ paths[d.folder_id] }}</span>
+            <span class="muted small">{{ icon("schedule") }}{{ d.updated_at | shortdate }}</span>
+            {% if d.taken_at %}<span class="muted small" title="{{ _("撮影日時") }}">{{ icon("image") }}{{ d.taken_at | taken_at }}</span>{% endif %}
+            {% if "filename" in h.match %}<span class="badge" title="{{ _("ファイル名に検索語が含まれています") }}">{{ _("ファイル名が一致") }}</span>{% endif %}
+            {% if h.terms_found is not none and n_terms > 1 %}<span class="badge" title="{{ _("本文とファイル名に含まれていた検索語の数です") }}">{{ _("{found} / {total} 語を含む", found=h.terms_found, total=n_terms) }}</span>{% endif %}
+          </div>
+          {% if summaries.get(d.id) %}<p class="result-summary small">{{ icon("wand_stars") }} {{ summaries[d.id] }}</p>{% endif %}
+          {% for s in h.snippets %}
+          <a class="snippet" href="{{ base }}/d/{{ d.id }}?q={{ q | urlencode }}{% if s.page_no %}#p{{ s.page_no }}{% endif %}">
+            {% if s.summary %}<span class="snip-page">{{ _("要約") }}</span>{% elif s.page_no %}<span class="snip-page">{{ _("{page_no} ページ", page_no=s.page_no) }}</span>{% endif %}
+            <span class="snip-text">{{ s.html | safe }}</span>
+            {% if "partial" in s.match %}<span class="badge" title="{{ _("検索語の一部だけを含む部分です") }}">{{ _("一部の語") }}</span>
+            {% elif "semantic" in s.match and result.tier == "loose" %}<span class="badge" title="{{ _("同じ語は含まれていませんが、意味が少し近い部分です") }}">{{ _("意味が少し近い") }}</span>
+            {% elif "semantic" in s.match %}<span class="badge" title="{{ _("同じ語は含まれていませんが、意味が近い部分です") }}">{{ _("意味が近い") }}</span>{% endif %}
+          </a>
+          {% endfor %}
+        </div>
+      </li>
+    {% endfor %}

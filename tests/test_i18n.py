@@ -174,7 +174,7 @@ def test_english_pages_have_no_japanese(app, en_admin):
     c.delete(f"/api/v1/documents/{gone}")
     pages = ["/", f"/f/{c.root}", f"/f/{sub}", f"/d/{doc_id}", f"/d/{doc_id}/edit", "/search", "/search?q=hello",
              "/search?q=zzzz", "/shared", "/favorites", "/tags", "/trash", f"/trash/d/{gone}", "/settings",
-             "/settings/security", "/admin", "/suggestions/rejected", "/d/999999"]
+             "/settings/security", "/admin", "/suggestions/rejected", "/d/999999", "/x/search/more?q=hello world"]
     problems = {}
     for p in pages:
         r = c.get(p)
