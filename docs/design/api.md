@@ -247,7 +247,7 @@ GET /api/v1/search?q=振込先 請求書&mode=hybrid&type=pdf&tag=経理&folder=
       ]
     }
   ],
-  "notices": ["2 文字以下の語「税」は意味検索の候補内でのみ照合しました"]
+  "notices": ["意味検索は使えないため、キーワードだけで検索しました"]
 }
 ```
 

@@ -9,6 +9,8 @@ from pathlib import Path
 
 import sqlite_vec
 
+from .charindex import register as register_charindex
+
 PRAGMAS = """
 PRAGMA journal_mode = WAL;
 PRAGMA synchronous = NORMAL;
@@ -31,6 +33,7 @@ def connect(path: Path) -> sqlite3.Connection:
     conn.enable_load_extension(True)
     sqlite_vec.load(conn)
     conn.enable_load_extension(False)
+    register_charindex(conn)  # 2 文字以下の語の索引（chunks_chars）のトリガーが使う関数。チャンクを書く接続すべてで要る
     conn.executescript(PRAGMAS)
     return conn
 

@@ -32,6 +32,7 @@ MODES = ("hybrid", "semantic", "keyword")
 FILTER_KEYS = ("type", "tag", "folder", "after", "before", "taken")
 LIST_FILTERS = ("type", "tag", "folder", "after", "before", "taken")   # 検索語が無くても、これがあれば一覧を出す
 _TOKEN = re.compile(r'-?"[^"]*"|\S+')
+JA_CHAR = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
 
 
 # ---------------------------------------------------------------------------
@@ -97,6 +98,44 @@ def fts_query(terms: list[str], excludes: list[str]) -> str | None:
         if len(ex) >= 3:
             expr += " NOT " + quote(ex)
     return expr
+
+
+def chars_query(terms: list[str], excludes: list[str], any_term: bool = False) -> str | None:
+    """chunks_chars（日本語の文字を 1 文字ずつ区切った索引）の検索式。2 文字以下の語と、日本語を含む語を使う。
+
+    3 文字以上の英数字だけの語は、部分一致の trigram（chunks_fts）に任せる（こちらは単語の一致になるため）。"""
+    from .charindex import phrase
+    use = [p for t in dict.fromkeys(terms) if len(t) < 3 or JA_CHAR.search(t) if (p := phrase(t))]
+    if not use or not any(len(t) < 3 for t in terms):
+        return None
+    expr = (" OR " if any_term else " AND ").join(use)
+    if not any_term:
+        for ex in excludes:
+            if (p := phrase(ex)):
+                expr = f"({expr}) NOT {p}"
+    return expr
+
+
+def keyword_candidates(conn: sqlite3.Connection, terms: list[str], excludes: list[str],
+                       any_term: bool = False) -> list[int]:
+    """キーワードの候補チャンク（bm25 の順。chunks_chars で当たったものを先に）。
+
+    すべての語を含むか（any_term なら、どれかを含むか）は、呼び出し側が本文で確かめる。"""
+    out: list[int] = []
+    cq = chars_query(terms, excludes, any_term)
+    if cq:
+        out += [r[0] for r in conn.execute(
+            "SELECT rowid FROM chunks_chars WHERE chunks_chars MATCH ? ORDER BY bm25(chunks_chars) LIMIT ?",
+            (cq, K_KW))]
+    fq = fts_or_query(terms) if any_term else fts_query(terms, excludes)
+    if fq:
+        out += [r[0] for r in conn.execute(
+            "SELECT rowid FROM chunks_fts WHERE chunks_fts MATCH ? ORDER BY bm25(chunks_fts) LIMIT ?", (fq, K_KW))]
+    return list(dict.fromkeys(out))
+
+
+def _ranks(ids: list[int]) -> dict[int, int]:
+    return {c: i + 1 for i, c in enumerate(ids)}
 
 
 def fts_or_query(terms: list[str]) -> str | None:
@@ -263,27 +302,11 @@ def search(conn: sqlite3.Connection, user: User, q: str, *, mode: str = "hybrid"
     qvec = embedder.embed_query(pq.semantic_text) if use_sem else None
 
     # ---- (B) キーワード検索 ------------------------------------------------
-    kw_rank: dict[int, int] = {}
-    short = [t for t in pq.positive if len(t) < 3]
-    fq = fts_query(pq.positive, pq.excludes) if use_kw else None
-    if fq:
-        rows = conn.execute(
-            "SELECT rowid FROM chunks_fts WHERE chunks_fts MATCH ? ORDER BY bm25(chunks_fts) LIMIT ?",
-            (fq, K_KW)).fetchall()
-        kw_rank = {r[0]: i + 1 for i, r in enumerate(rows)}
-    elif use_kw and short and qvec is None:
-        # 2 文字以下の語だけで、意味検索の候補も無い（キーワードモード・モデル無し）: 本文を走査する（上限あり）
-        rows = conn.execute("SELECT id FROM chunks WHERE instr(lower(text), ?) > 0 ORDER BY id DESC LIMIT ?",
-                            (short[0].lower(), K_KW)).fetchall()
-        kw_rank = {r[0]: i + 1 for i, r in enumerate(rows)}
+    # キーワードの候補（3 文字以上は trigram の chunks_fts、2 文字以下を含むときは chunks_chars も。4.2・4.3）
+    kw_rank = _ranks(keyword_candidates(conn, pq.positive, pq.excludes)) if use_kw else {}
     # 関連が弱い結果の候補: どれかの語を含むチャンク（語が 2 つ以上のときだけ。1 つなら上と同じ）
-    kw_or_rank: dict[int, int] = {}
-    fq_or = fts_or_query(pq.positive) if use_kw and len(pq.positive) > 1 else None
-    if fq_or:
-        rows = conn.execute(
-            "SELECT rowid FROM chunks_fts WHERE chunks_fts MATCH ? ORDER BY bm25(chunks_fts) LIMIT ?",
-            (fq_or, K_KW)).fetchall()
-        kw_or_rank = {r[0]: i + 1 for i, r in enumerate(rows)}
+    kw_or_rank = _ranks(keyword_candidates(conn, pq.positive, [], any_term=True)) \
+        if use_kw and len(pq.positive) > 1 else {}
 
     k = K_VEC
     while True:
@@ -328,8 +351,6 @@ def search(conn: sqlite3.Connection, user: User, q: str, *, mode: str = "hybrid"
         k *= 2  # 権限・絞り込みで減りすぎたので取り直す（search.md 4.1）
 
     # ---- RRF で統合し、文書単位にまとめる（search.md 6 章） ---------------
-    if use_kw and short and not fq and qvec is not None:
-        notices.append(_("2 文字以下の語（{words}）は、意味の近い候補の中でだけ照合しました", words="・".join(short)))
     w_kw = 1.5 if pq.phrases else 1.0
     chunk_score: dict[int, float] = {}
     for c in keep:

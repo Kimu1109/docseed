@@ -78,4 +78,4 @@ Pi 本体で、リポジトリのディレクトリから実行します。
 | `sudo scripts/ops/install-cert-hook.sh` | certbot の更新のたびに Caddy を再起動するフックを入れる（[HTTPS の証明書](https.md)） |
 | `sudo scripts/ops/install-fail2ban.sh` | fail2ban を入れて docseed 用の設定を置く（[インターネットに公開する](exposure.md)） |
 | `scripts/bench_llm.sh [名前…]` | LLM のモデルを自分の文書で比べる（[小型の LLM](llm.md#モデルを比べる)） |
-| `python scripts/eval_search.py queries.json` | 検索の品質（Recall@5・MRR）を測る（[検索と候補の調整](tuning.md)） |
+| `python scripts/eval_search.py queries.json` | 検索の品質（Recall@5・Recall@20・MRR）を測る。`--template` でひな形、`--save`・`--baseline` で前後の比較（[検索と候補の調整](tuning.md)） |

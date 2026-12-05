@@ -113,11 +113,10 @@ def test_hybrid_finds_semantic_and_keyword(indexed):
 
 def test_short_terms(indexed):
     alice, _ = indexed
-    # 2 文字以下の語: 意味検索の候補の中で照合（お知らせつき）
+    # 2 文字以下の語は、文字ごとの索引（chunks_chars）で探す。お知らせは出さない（search.md 4.3）
     r = alice.get("/api/v1/search", params={"q": "税"})
     assert "税金の手引き.txt" in names(r)
-    assert any("2 文字以下" in n for n in r.json()["notices"])
-    # キーワードモードでは本文を走査して見つける
+    assert not any("2 文字以下" in n for n in r.json()["notices"])
     assert names(alice.get("/api/v1/search", params={"q": "税", "mode": "keyword"})) == ["税金の手引き.txt"]
 
 

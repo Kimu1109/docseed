@@ -35,6 +35,7 @@ users ─┬─< sessions
        │                    ├─< folder_members >── users
        │                    └─< documents >── blobs ─┬─< pages ─< ocr_lines
        │                           │                 ├─< chunks ─── chunks_fts (全文検索)
+       │                           │                 │        ├─── chunks_chars (2 文字以下の語)
        │                           │                 │        └─── chunk_vectors (ベクトル)
        │                           │                 └─< jobs
        │                           └─< document_tags >── tags
@@ -276,6 +277,13 @@ END;
 CREATE VIRTUAL TABLE chunk_vectors USING vec0(
   embedding float[384] distance_metric=cosine
 );
+```
+
+- **chunks_chars**（実装で追加。マイグレーション 0014）: 2 文字以下の語を探すための全文検索。日本語の文字を 1 文字ずつ空白で区切った本文（関数 `ds_split_chars`）を `unicode61` で入れる。`chunks` の追加・削除・本文の変更にトリガーで合わせる。区切った本文は表の中に持つ（[検索設計](search.md) 4.3）。
+
+```sql
+CREATE VIRTUAL TABLE chunks_chars USING fts5(text, tokenize = 'unicode61');
+-- トリガー: INSERT INTO chunks_chars(rowid, text) VALUES (new.id, ds_split_chars(new.text)) など
 ```
 
 - 埋め込みモデルは全チャンクで 1 種類に統一する。使用中のモデルは `settings` の `embedding.model` に保存し、各 blob の `embedding_model` と一致しないものは再埋め込みの対象とする。
