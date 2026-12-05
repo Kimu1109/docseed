@@ -362,6 +362,11 @@ input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); }
 .md-view { max-width: none; padding: var(--s4) var(--s5); max-height: calc(100vh - 260px); overflow: auto; }
 .md-view > :first-child { margin-top: 0; }
 .md-img { color: var(--muted); }
+.text-edit { gap: var(--s2); }
+.text-edit .md-switch { border: 1px solid var(--line); border-bottom: 0; background: var(--surface); }
+textarea.text-area, .text-edit textarea.text-area { height: calc(100vh - 280px); min-height: 320px; padding: var(--s3);
+  font: 14px/1.7 var(--mono); resize: vertical; tab-size: 4; white-space: pre-wrap; overflow-wrap: anywhere; }
+.text-edit .text-preview { max-width: none; background: var(--surface); border: 1px solid var(--line); height: calc(100vh - 280px); min-height: 320px; }
 .doc-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s4); min-width: 0; }
 .facts { margin: 0; background: var(--surface); border: 1px solid var(--line); display: grid;
          grid-template-columns: 96px minmax(0, 1fr); }

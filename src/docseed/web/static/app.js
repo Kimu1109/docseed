@@ -431,6 +431,36 @@
     $$("[data-md-pane]", box).forEach((p) => { p.hidden = p.dataset.mdPane !== btn.dataset.mdView; });
   });
 
+  // ---- テキストの編集（text_edit.html）: 書く / プレビュー、保存前に離れるときの確かめ、Ctrl+S --
+  const textForm = $("[data-text-edit]");
+  if (textForm) {
+    const area = $("#text-content", textForm);
+    const first = area.value;
+    let submitting = false;
+    textForm.addEventListener("submit", () => { submitting = true; });
+    window.addEventListener("beforeunload", (e) => {
+      if (!submitting && area.value !== first) { e.preventDefault(); e.returnValue = ""; }
+    });
+    document.addEventListener("click", (e) => {
+      const tab = e.target.closest("[data-text-tab]");
+      if (!tab) return;
+      $$("[data-text-tab]", textForm).forEach((b) => b.setAttribute("aria-pressed", b === tab ? "true" : "false"));
+      const preview = tab.dataset.textTab === "preview";
+      area.hidden = preview;
+      $("#text-preview", textForm).hidden = !preview;
+    });
+    area.addEventListener("keydown", (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); textForm.requestSubmit(); }
+      if (e.key === "Tab" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+        // Tab で字下げする（Esc の後の Tab は次の部品へ移る）
+        if (area.dataset.tabEscape === "1") { area.dataset.tabEscape = ""; return; }
+        e.preventDefault();
+        area.setRangeText("\t", area.selectionStart, area.selectionEnd, "end");
+      }
+      if (e.key === "Escape") area.dataset.tabEscape = "1";
+    });
+  }
+
   // ---- 処理状況の自動更新 -----------------------------------------------
   setInterval(() => {
     const listing = $("#listing[data-has-pending]");

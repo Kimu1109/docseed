@@ -35,7 +35,7 @@ RFC 9457（`application/problem+json`）形式。`title` と `detail` は画面�
 | 401 | `unauthenticated` | 未ログイン、トークン無効 |
 | 403 | `forbidden`, `csrf_failed` | 権限が足りない（対象の存在がわかってよい場合のみ）、CSRF 失敗 |
 | 404 | `not_found` | 存在しない、またはアクセス権が無い |
-| 409 | `name_conflict`, `invalid_move` | 名前の衝突、自分の子孫への移動など |
+| 409 | `name_conflict`, `invalid_move`, `edit_conflict` | 名前の衝突、自分の子孫への移動、書き換えている間にほかの人が中身を変えた（実装で追加）など |
 | 413 | `file_too_large` | サイズ上限超過 |
 | 415 | `unsupported_media_type` | |
 | 422 | `validation_error` | 項目単位の入力エラー（`errors: [{field, message}]` を付ける） |
@@ -153,6 +153,8 @@ RFC 9457（`application/problem+json`）形式。`title` と `detail` は画面�
 | GET | `/documents/{id}/versions/{version_id}/content` | 過去の版のダウンロード（常に attachment） |
 | POST | `/documents/{id}/versions/{version_id}/restore` | 過去の版に戻す（editor 以上）。今の版は過去の版として残る。応答は Document |
 | DELETE | `/documents/{id}/versions/{version_id}` | 過去の版を完全に削除（editor 以上。ゴミ箱には入らない）。204 |
+| POST | `/texts` | テキストファイルを作る（実装で追加。editor 以上）。`{folder_id, filename, content?, kind?}`。`filename` がテキストの拡張子（`md`・`txt`・`csv`・`json` など。[画面](ui.md) S13）で終わらなければ `kind`（`md`（既定）か `txt`）の拡張子を付ける。同じ名前があれば 409（`name_conflict`）。1 MB を超えると 413。201 で Document |
+| PUT | `/documents/{id}/content` | テキストファイルの中身を書き換える（実装で追加。editor 以上）。`{content, base_sha256?}`。今の中身は過去の版になる。`base_sha256`（書き換えを始めたときの Document の `sha256`）が今の中身と違えば 409（`edit_conflict`）。書き換えられない文書（テキストでない・1 MB 超・UTF-8 でない・Web クリップ）は 422。改行（CRLF）と BOM は元のファイルに合わせる。200 `{changed, document}` |
 
 #### 3.3.1 アップロード
 

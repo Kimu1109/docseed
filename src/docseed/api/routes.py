@@ -562,6 +562,45 @@ def api_version_delete(doc_id: int, version_id: int, request: Request, conn: sql
     delete_version(conn, store, auth.user, doc_id, version_id, ip=client_ip(request))
 
 
+# ---------------------------------------------------------------------------
+# テキストファイルを作る・書き換える（texts.py）
+# ---------------------------------------------------------------------------
+
+class TextIn(BaseModel):
+    folder_id: int
+    filename: str
+    content: str = ""
+    kind: str = "md"
+
+
+@router.post("/texts", status_code=201)
+def api_text_create(body: TextIn, request: Request, conn: sqlite3.Connection = Depends(get_conn),
+                    auth: Auth = Depends(require_auth), store: BlobStore = Depends(get_store),
+                    settings: Settings = Depends(get_settings)):
+    """テキストファイルを作る（拡張子が無ければ kind の .md / .txt を付ける）。同じ名前があれば 409。"""
+    from ..texts import create_text
+    r = create_text(conn, store, auth.user, body.folder_id, body.filename, body.content, kind=body.kind,
+                    max_bytes=settings.max_upload_bytes, keep_versions=settings.versions_keep, ip=client_ip(request))
+    return api_document(r.document_id, conn, auth)
+
+
+class TextContentIn(BaseModel):
+    content: str
+    base_sha256: str | None = None
+
+
+@router.put("/documents/{doc_id}/content")
+def api_text_save(doc_id: int, body: TextContentIn, request: Request, conn: sqlite3.Connection = Depends(get_conn),
+                  auth: Auth = Depends(require_auth), store: BlobStore = Depends(get_store),
+                  settings: Settings = Depends(get_settings)):
+    """テキストファイルの中身を書き換える（前の中身は過去の版になる）。base_sha256 が今と違えば 409。"""
+    from ..texts import save_text
+    changed = save_text(conn, store, auth.user, doc_id, body.content, base_sha256=body.base_sha256,
+                        max_bytes=settings.max_upload_bytes, keep_versions=settings.versions_keep,
+                        ip=client_ip(request))
+    return {"changed": changed, "document": api_document(doc_id, conn, auth)}
+
+
 @router.get("/documents/{doc_id}/text")
 def api_doc_text(doc_id: int, page: int | None = None, conn: sqlite3.Connection = Depends(get_conn),
                  auth: Auth = Depends(require_auth)):

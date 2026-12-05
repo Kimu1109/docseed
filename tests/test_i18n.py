@@ -32,7 +32,7 @@ STR = r'"(?:[^"\\\n]|\\.)*"'
 CALL = re.compile(r"\b(?:_|N_)\(\s*((?:" + STR + r"\s*)+)")
 CALL_SQ = re.compile(r"\b_\(\s*'((?:[^'\\]|\\.)*)'")
 ERRORS = ("AppError", "Unauthenticated", "Forbidden", "ReauthRequired", "SecondFactorSetupRequired", "CsrfFailed",
-          "NotFound", "NameConflict", "InvalidMove", "FileTooLarge", "ValidationFailed", "RateLimited",
+          "NotFound", "NameConflict", "EditConflict", "InvalidMove", "FileTooLarge", "ValidationFailed", "RateLimited",
           "InsufficientStorage")
 RAISE = re.compile(r"raise\s+(?:\w+\.)?(?:" + "|".join(ERRORS) + r")\(\s*((?:" + STR + r"\s*)+)[,)]")
 
@@ -172,9 +172,9 @@ def test_english_pages_have_no_japanese(app, en_admin):
     doc_id = up["results"][0]["document"]["id"]
     gone = c.upload(c.root, {"old.txt": b"old file"}).json()["results"][0]["document"]["id"]
     c.delete(f"/api/v1/documents/{gone}")
-    pages = ["/", f"/f/{c.root}", f"/f/{sub}", f"/d/{doc_id}", "/search", "/search?q=hello", "/search?q=zzzz",
-             "/shared", "/favorites", "/tags", "/trash", f"/trash/d/{gone}", "/settings", "/settings/security",
-             "/admin", "/suggestions/rejected", "/d/999999"]
+    pages = ["/", f"/f/{c.root}", f"/f/{sub}", f"/d/{doc_id}", f"/d/{doc_id}/edit", "/search", "/search?q=hello",
+             "/search?q=zzzz", "/shared", "/favorites", "/tags", "/trash", f"/trash/d/{gone}", "/settings",
+             "/settings/security", "/admin", "/suggestions/rejected", "/d/999999"]
     problems = {}
     for p in pages:
         r = c.get(p)

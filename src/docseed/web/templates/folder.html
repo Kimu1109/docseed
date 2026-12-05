@@ -11,6 +11,7 @@
             hx-target="#share-body" hx-swap="outerHTML">{{ icon("share") }}<span class="lbl">{{ _("共有") }}</span></button>
     {% if can_edit %}
     <button type="button" class="btn pc-only" data-open-dialog="dlg-folder">{{ icon("create_new_folder") }}{{ _("新しいフォルダ") }}</button>
+    <button type="button" class="btn pc-only" data-open-dialog="dlg-text">{{ icon("description") }}{{ _("新しいテキスト") }}</button>
     {% if webclip_enabled %}<button type="button" class="btn pc-only" data-open-dialog="dlg-webclip">{{ icon("link") }}{{ _("URL を追加") }}</button>{% endif %}
     <button type="button" class="btn btn-primary pc-only" data-upload-pick>{{ icon("upload") }}{{ _("アップロード") }}</button>
     {% endif %}
@@ -23,14 +24,15 @@
 {% if can_edit %}
 <input type="file" id="upload-input" multiple hidden data-folder-id="{{ folder.id }}">
 <input type="file" id="camera-input" accept="image/*" capture="environment" hidden>
-{#- スマホ: 右下の「＋」から、アップロード・撮影・新しいフォルダ・URL の追加を選ぶ -#}
-<button type="button" class="fab" data-open-dialog="dlg-add" aria-label="{{ _("追加（アップロード・撮影・新しいフォルダ）") }}">{{ icon("add") }}</button>
+{#- スマホ: 右下の「＋」から、アップロード・撮影・新しいフォルダ・新しいテキスト・URL の追加を選ぶ -#}
+<button type="button" class="fab" data-open-dialog="dlg-add" aria-label="{{ _("追加（アップロード・撮影・新しいフォルダ・新しいテキスト）") }}">{{ icon("add") }}</button>
 <dialog id="dlg-add" class="dialog sheet-menu" aria-label="{{ _("追加") }}">
   <div class="dialog-in">
     <h2>{{ icon("add") }} {{ _("「{name}」に追加", name=(folder.name or _("マイファイル"))) }}</h2>
     <button type="button" class="sheet-item" data-close-dialog data-upload-pick>{{ icon("upload") }}{{ _("ファイルをアップロード") }}</button>
     <button type="button" class="sheet-item" data-close-dialog data-camera-pick>{{ icon("photo_camera") }}{{ _("カメラで撮ってアップロード") }}</button>
     <button type="button" class="sheet-item" data-close-dialog data-open-dialog="dlg-folder">{{ icon("create_new_folder") }}{{ _("新しいフォルダ") }}</button>
+    <button type="button" class="sheet-item" data-close-dialog data-open-dialog="dlg-text">{{ icon("description") }}{{ _("新しいテキスト") }}</button>
     {% if webclip_enabled %}<button type="button" class="sheet-item" data-close-dialog data-open-dialog="dlg-webclip">{{ icon("link") }}{{ _("URL を追加") }}</button>{% endif %}
     <div class="dialog-actions"><button type="button" class="btn" data-close-dialog>{{ _("キャンセル") }}</button></div>
   </div>
@@ -73,6 +75,24 @@
   <form hx-post="{{ base }}/f/{{ folder.id }}/folders" hx-target="#listing" hx-swap="outerHTML" data-close-on-success>
     <h2>{{ icon("create_new_folder") }} {{ _("新しいフォルダ") }}</h2>
     <label>{{ _("フォルダ名") }} <input name="name" required maxlength="200" autocomplete="off"></label>
+    <div class="dialog-actions">
+      <button type="button" class="btn" data-close-dialog>{{ _("キャンセル") }}</button>
+      <button type="submit" class="btn btn-primary">{{ icon("check") }}{{ _("作成") }}</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="dlg-text" class="dialog">
+  <form method="post" action="{{ base }}/f/{{ folder.id }}/texts">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <h2>{{ icon("description") }} {{ _("新しいテキスト") }}</h2>
+    <label>{{ _("ファイル名") }} <input name="name" required maxlength="255" autocomplete="off" placeholder="{{ _("例: メモ") }}"></label>
+    <label>{{ _("種類") }}
+      <select name="kind">
+        <option value="md" selected>{{ _("Markdown（.md）") }}</option>
+        <option value="txt">{{ _("テキスト（.txt）") }}</option>
+      </select>
+    </label>
+    <p class="muted small">{{ _("名前が「.md」「.txt」「.csv」などで終わっていれば、その種類で作ります。作ると、中身を書く画面が開きます。") }}</p>
     <div class="dialog-actions">
       <button type="button" class="btn" data-close-dialog>{{ _("キャンセル") }}</button>
       <button type="submit" class="btn btn-primary">{{ icon("check") }}{{ _("作成") }}</button>

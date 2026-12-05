@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}{{ _("{filename} を編集", filename=doc.filename) }}{% endblock %}
+{% block main %}
+<div class="page-head">
+  {% set link_last = True %}{% include "_crumbs.html" %}
+</div>
+<form method="post" action="{{ base }}/d/{{ doc.id }}/edit" class="form text-edit" data-text-edit>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="base_sha256" value="{{ base_sha256 }}">
+  <div class="doc-title">
+    {{ icon("edit") }}
+    <h1>{{ doc.filename }}</h1>
+    <div class="doc-actions">
+      <a class="btn" href="{{ base }}/d/{{ doc.id }}" data-text-cancel>{{ icon("close") }}{{ _("キャンセル") }}</a>
+      <button type="submit" class="btn btn-primary">{{ icon("save") }}{{ _("保存") }}</button>
+    </div>
+  </div>
+  {% if error %}<p class="alert" role="alert">{{ _(error) }} {{ _("下の中身はあなたが書いたものです。「保存」を押すと、今の中身をこれで置き換えます（今の中身は「過去の版」に残ります）。") }} <a href="{{ base }}/d/{{ doc.id }}" target="_blank" rel="noopener">{{ _("今の中身を別のタブで開く") }}</a></p>{% endif %}
+  {% if is_md %}
+  <div class="md-switch" role="group" aria-label="{{ _("Markdown の表示") }}">
+    <button type="button" class="btn btn-sm" data-text-tab="write" aria-pressed="true">{{ icon("edit") }}{{ _("書く") }}</button>
+    <button type="button" class="btn btn-sm" data-text-tab="preview" aria-pressed="false"
+            hx-post="{{ base }}/x/text-preview" hx-include="#text-content" hx-target="#text-preview" hx-swap="innerHTML">{{ icon("visibility") }}{{ _("プレビュー") }}</button>
+  </div>
+  {% endif %}
+  <textarea id="text-content" name="content" class="text-area" aria-label="{{ _("中身") }}" spellcheck="false"
+            autofocus data-max-bytes="{{ max_bytes }}">{{ content }}</textarea>
+  {% if is_md %}<article id="text-preview" class="doc md-view text-preview" hidden></article>{% endif %}
+  <p class="muted small">{{ _("UTF-8 で保存します。保存すると前の中身は「過去の版」に残ります。1 MB まで書けます。") }}{% if is_md %} {{ _("Markdown の書き方は、文書の画面の表示と同じです。") }}{% endif %}</p>
+</form>
+{% endblock %}

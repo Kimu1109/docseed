@@ -20,6 +20,7 @@ from .views import (  # noqa: F401 - 読み込むとルートが登録される
     search,
     settings,
     share,
+    texts,
     trash,
     webclips,
 )
