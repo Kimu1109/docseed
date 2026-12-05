@@ -95,6 +95,7 @@ docseed の設定は、リポジトリの `.env`（`cp .env.example .env` で作
 | `DOCSEED_EMBED_THREADS` | `3` | worker | 埋め込みのスレッド数 |
 | `DOCSEED_QUERY_THREADS` | `1` | api | 検索語の埋め込みのスレッド数 |
 | `DOCSEED_SEARCH_SEM_MIN` | `0.80` | api | 意味検索だけで見つかった部分を結果に含める類似度の下限（0〜1） |
+| `DOCSEED_SEARCH_SEM_LOOSE_MIN` | `0.75` | api | 検索画面の「関連が弱い結果」に含める、意味検索の類似度の下限（0〜1。`DOCSEED_SEARCH_SEM_MIN` を超えては効かない） |
 
 ## 監視
 

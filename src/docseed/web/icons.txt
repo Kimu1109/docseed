@@ -110,3 +110,6 @@ sort
 checklist
 # Markdown のプレビュー（表示 / 元の文字）
 code
+# 検索の「関連が弱い結果」
+manage_search
+keyboard_arrow_down

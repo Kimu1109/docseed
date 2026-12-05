@@ -44,6 +44,50 @@ def folder_options(conn: sqlite3.Connection, auth: Auth) -> list[tuple[int, str]
     return [(fid, label) for _, label, fid in sorted(items)]
 
 
+def _summaries(request: Request, conn: sqlite3.Connection, auth: Auth, result) -> dict[int, str]:
+    """結果に出す要約（LLM が有効で、利用者が要約を出す設定のとき）。手で直した要約があればそちら。"""
+    if not (result and result.hits and request.app.state.settings.llm_enabled):
+        return {}
+    from ...suggest import get_prefs
+    if not get_prefs(conn, auth.user.id)["show_summary"]:
+        return {}
+    ids = [h.document["id"] for h in result.hits]
+    # '' は消した要約なので出さない
+    return {r[0]: r[1] for r in conn.execute(
+        f"SELECT d.id, coalesce(m.summary, s.summary) FROM documents d"
+        f" LEFT JOIN blob_summaries s ON s.blob_id = d.blob_id"
+        f" LEFT JOIN document_summaries m ON m.document_id = d.id"
+        f" WHERE d.id IN ({','.join('?' * len(ids))})", ids) if r[1]}
+
+
+def _n_terms(result) -> int:
+    """検索語（必ず含む語を含む）の数。関連が弱い結果の「n / m 語を含む」に使う。"""
+    return len({t.lower() for t in result.parsed.positive}) if result else 0
+
+
+@router.get("/x/search/more", response_class=HTMLResponse)
+def search_more(request: Request, q: str = "", mode: str = "hybrid", type: str = "", tag: str = "",
+                after: str = "", before: str = "", folder: str = "", taken_from: str = "", taken_to: str = "",
+                page: int = 1, conn: sqlite3.Connection = Depends(get_conn), auth: Auth = Depends(require_auth)):
+    """検索画面の「関連が弱い結果も表示」「さらに表示」（docs/design/search.md 6.1）。HTML の断片を返す。"""
+    from ...api.routes import run_search
+    page = max(1, min(page, 1 + 500 // PER_PAGE))
+    taken = f"{taken_from}..{taken_to}" if taken_from or taken_to else ""
+    filters = {k: v for k, v in {"type": type, "tag": tag, "after": after, "before": before,
+                                 "folder": folder, "taken": taken}.items() if v}
+    if not q.strip():
+        return HTMLResponse("")
+    result = run_search(request, conn, auth, q, mode, PER_PAGE, (page - 1) * PER_PAGE, filters, loose=True)
+    labels: dict[int, str] = {}
+    paths = {h.document["folder_id"]: display_location(conn, auth, h.document["folder_id"], labels)
+             for h in result.hits}
+    return templates.TemplateResponse(request, "_search_more.html", base_context(
+        request, conn, auth, q=q, result=result, paths=paths, page=page, per_page=PER_PAGE,
+        summaries=_summaries(request, conn, auth, result), n_terms=_n_terms(result),
+        params={k: v for k, v in {"q": q, "mode": mode, "taken_from": taken_from, "taken_to": taken_to,
+                                  **{k: v for k, v in filters.items() if k != "taken"}}.items() if v}))
+
+
 @router.get("/search", response_class=HTMLResponse)
 def search_page(request: Request, q: str = "", mode: str = "hybrid", type: str = "", tag: str = "",
                 after: str = "", before: str = "", folder: str = "", taken_from: str = "", taken_to: str = "",
@@ -69,24 +113,15 @@ def search_page(request: Request, q: str = "", mode: str = "hybrid", type: str =
     tags = [r[0] for r in conn.execute(
         "SELECT DISTINCT t.name FROM tags t JOIN document_tags dt ON dt.tag_id = t.id"
         " JOIN documents d ON d.id = dt.document_id AND d.deleted_at IS NULL ORDER BY t.name")]
-    summaries: dict[int, str] = {}
     settings = request.app.state.settings
-    if result and result.hits and settings.llm_enabled:
-        from ...suggest import get_prefs
-        if get_prefs(conn, auth.user.id)["show_summary"]:
-            ids = [h.document["id"] for h in result.hits]
-            # 手で直した要約があればそちら（'' は消したので出さない）
-            summaries = {r[0]: r[1] for r in conn.execute(
-                f"SELECT d.id, coalesce(m.summary, s.summary) FROM documents d"
-                f" LEFT JOIN blob_summaries s ON s.blob_id = d.blob_id"
-                f" LEFT JOIN document_summaries m ON m.document_id = d.id"
-                f" WHERE d.id IN ({','.join('?' * len(ids))})", ids) if r[1]}
+    summaries = _summaries(request, conn, auth, result)
     folder_name = None
     if folder.isdigit() and fo.effective_role(conn, auth.user, int(folder)):
         folder_name = folder_label(conn, int(folder), labels)
     return templates.TemplateResponse(request, "search.html", base_context(
         request, conn, auth, nav="search", q=q, mode=mode if mode in MODE_LABEL else "hybrid", result=result,
         paths=paths, page=page, per_page=PER_PAGE, mode_label=MODE_LABEL, type_options=TYPE_OPTIONS,
+        n_terms=_n_terms(result),
         type=type, tag=tag, after=after, before=before, folder=folder, folder_name=folder_name, tags=tags,
         folder_options=folder_options(conn, auth),
         summaries=summaries, taken_from=taken_from, taken_to=taken_to,

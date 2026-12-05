@@ -678,16 +678,17 @@ def api_doc_reprocess(doc_id: int, body: ReprocessIn, request: Request, conn: sq
 # ---------------------------------------------------------------------------
 
 def run_search(request: Request, conn: sqlite3.Connection, auth: Auth, q: str, mode: str, limit: int, offset: int,
-               filters: dict[str, str], sem_min: float | None = None):
+               filters: dict[str, str], sem_min: float | None = None, loose: bool = False):
     from ..search import search
     embedder, err = request.app.state.query_embedder.get() if mode != "keyword" and q.strip() else (None, None)
-    floor = request.app.state.settings.search_sem_min if sem_min is None else max(0.0, min(sem_min, 1.0))
+    settings = request.app.state.settings
+    floor = settings.search_sem_min if sem_min is None else max(0.0, min(sem_min, 1.0))
     import time
 
     from ..metrics import observe_search
     t0 = time.perf_counter()
     r = search(conn, auth.user, q, mode=mode, embedder=embedder, embed_error=err, limit=limit, offset=offset,
-               filters=filters, sem_min=floor)
+               filters=filters, sem_min=floor, loose=loose, sem_loose_min=settings.search_sem_loose_min)
     observe_search(r.mode, time.perf_counter() - t0)
     return r
 
@@ -702,20 +703,25 @@ def folder_label(conn: sqlite3.Connection, folder_id: int, cache: dict[int, str]
 def api_search(request: Request, q: str = "", mode: str = "hybrid", type: str | None = None,
                tag: str | None = None, folder: str | None = None, after: str | None = None,
                before: str | None = None, taken: str | None = None, limit: int = 20, offset: int = 0,
-               sem_min: float | None = None, conn: sqlite3.Connection = Depends(get_conn),
+               sem_min: float | None = None, loose: bool = False, conn: sqlite3.Connection = Depends(get_conn),
                auth: Auth = Depends(require_auth)):
     """sem_min: 意味検索の類似度の下限を一時的に変える（評価スクリプト用。省略時は設定値）。
+
+    loose=true: 「関連が弱い結果」（ふつうの結果に入らなかった、少しは関係がありそうな文書）を返す。
+    more_total はどちらでも「関連が弱い結果」の件数。
 
     taken: 撮影日（2026 / 2026-05 / 2026-05-03 / 2026-05-01..2026-05-10）。検索語が無く絞り込みだけなら、
     条件に合う文書を並べる（mode は "filter"、snippets は空）。
     """
     filters = {"type": type, "tag": tag, "folder": folder, "after": after, "before": before, "taken": taken}
-    r = run_search(request, conn, auth, q, mode, limit, offset, {k: v for k, v in filters.items() if v}, sem_min)
+    r = run_search(request, conn, auth, q, mode, limit, offset, {k: v for k, v in filters.items() if v}, sem_min,
+                   loose=loose)
     labels: dict[int, str] = {}
     return {
         "query": r.query, "mode": r.mode, "total": r.total, "took_ms": r.took_ms, "notices": r.notices,
+        "tier": r.tier, "more_total": r.more_total,
         "results": [{"document": {**h.document, "path": folder_label(conn, h.document["folder_id"], labels)},
-                     "score": h.score,
+                     "score": h.score, "match": h.match, "terms_found": h.terms_found,
                      "snippets": [{"chunk_id": s.chunk_id, "page_no": s.page_no, "text": s.html, "match": s.match,
                                    "summary": s.summary}
                                   for s in h.snippets]}
