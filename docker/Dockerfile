@@ -72,7 +72,7 @@ CMD ["docseed", "fetch-models"]
 
 # JavaScript で描くページの描画（任意）。Chromium を含む Playwright の公式イメージを使う。
 # compose の webclip-browser（profile webclip-render）で動かす。docseed 本体とは別のコンテナ（docs/design/extensions.md 6.10）
-FROM mcr.microsoft.com/playwright/python:v1.65.2-noble AS render
+FROM mcr.microsoft.com/playwright/python:v1.65.3-noble AS render
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app/src
 WORKDIR /app
 RUN --mount=type=cache,target=/root/.cache/pip,sharing=locked \
